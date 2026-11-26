@@ -18,7 +18,8 @@ import json
 import os
 import smtplib
 import sys
-from email.utils import make_msgid
+from email.header import decode_header, make_header
+from email.utils import formataddr, make_msgid, parseaddr
 from pathlib import Path
 
 상태파일 = Path(__file__).with_name("state.json")
@@ -47,6 +48,17 @@ def 상태_저장(uidvalidity, last_uid):
     )
 
 
+def 표시용_보낸사람(원래_From, 보내는주소):
+    """주소는 네이버 계정 그대로 두고, 표시 이름에 원래 보낸 사람을 넣는다.
+    예: "김갑열 <kimkap10@gmail.com> (네이버)" <kkl81@naver.com>"""
+    이름, 주소 = parseaddr(str(make_header(decode_header(원래_From or ""))))
+    if 이름 and 주소:
+        표시 = f"{이름} <{주소}>"
+    else:
+        표시 = 이름 or 주소 or "알 수 없음"
+    return formataddr((f"{표시} (네이버)", 보내는주소), charset="utf-8")
+
+
 def 전달용_메일(원본_바이트, 보내는주소, 받는주소):
     msg = email.message_from_bytes(원본_바이트, policy=email.policy.compat32)
     원래_보낸사람 = msg.get("Reply-To") or msg.get("From") or ""
@@ -54,7 +66,7 @@ def 전달용_메일(원본_바이트, 보내는주소, 받는주소):
     for h in 지울_헤더:
         while h in msg:
             del msg[h]
-    msg["From"] = 보내는주소
+    msg["From"] = 표시용_보낸사람(원래_From, 보내는주소)
     msg["To"] = 받는주소
     if 원래_보낸사람:
         msg["Reply-To"] = 원래_보낸사람  # Gmail 에서 답장하면 원래 보낸 사람에게 간다
