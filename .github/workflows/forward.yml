@@ -1,0 +1,38 @@
+name: 네이버 메일 Gmail 전달
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"  # 5분마다(깃허브 사정으로 몇 분 늦을 수 있음)
+  workflow_dispatch:       # Actions 탭에서 손으로 실행
+
+permissions:
+  contents: write          # state.json 커밋용
+
+concurrency:
+  group: forward
+  cancel-in-progress: false
+
+jobs:
+  forward:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 새 메일 전달
+        env:
+          NAVER_ID: ${{ secrets.NAVER_ID }}
+          NAVER_APP_PW: ${{ secrets.NAVER_APP_PW }}
+          GMAIL_TO: ${{ secrets.GMAIL_TO }}
+        run: python3 forward.py
+
+      - name: 처리 기록 저장
+        if: always()
+        run: |
+          if [ -n "$(git status --porcelain state.json)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add state.json
+            git commit -m "처리 기록 갱신"
+            git push
+          fi
